@@ -1,5 +1,9 @@
 function errorHandler(err, req, res, next) {
-  console.error('Error:', err);
+  if (err.status && err.status < 500) {
+    console.warn(`Rejected ${req.method} ${req.originalUrl}: ${err.message}`);
+  } else {
+    console.error('Error:', err);
+  }
 
   if (res.headersSent) {
     return next(err);

@@ -1,5 +1,17 @@
 import React from 'react';
 
+const ShipmentRow = React.memo(function ShipmentRow({ shipment: s }) {
+  return (
+    <tr>
+      <td style={{ borderBottom: '1px solid #eee' }}>{s.trackingNumber}</td>
+      <td style={{ borderBottom: '1px solid #eee' }}>{s.status}</td>
+      <td style={{ borderBottom: '1px solid #eee' }}>{s.weightKg}</td>
+      <td style={{ borderBottom: '1px solid #eee' }}>{s.priority}</td>
+      <td style={{ borderBottom: '1px solid #eee' }}>{new Date(s.updatedAt).toLocaleString()}</td>
+    </tr>
+  );
+});
+
 function ShipmentsTable({ shipments }) {
   return (
     <table style={{ width: '100%', borderCollapse: 'collapse' }}>
@@ -14,17 +26,11 @@ function ShipmentsTable({ shipments }) {
       </thead>
       <tbody>
         {shipments.map((s) => (
-          <tr key={s._id}>
-            <td style={{ borderBottom: '1px solid #eee' }}>{s.trackingNumber}</td>
-            <td style={{ borderBottom: '1px solid #eee' }}>{s.status}</td>
-            <td style={{ borderBottom: '1px solid #eee' }}>{s.weightKg}</td>
-            <td style={{ borderBottom: '1px solid #eee' }}>{s.priority}</td>
-            <td style={{ borderBottom: '1px solid #eee' }}>{new Date(s.updatedAt).toLocaleString()}</td>
-          </tr>
+          <ShipmentRow key={s._id} shipment={s} />
         ))}
       </tbody>
     </table>
   );
 }
 
-export default ShipmentsTable;
+export default React.memo(ShipmentsTable);

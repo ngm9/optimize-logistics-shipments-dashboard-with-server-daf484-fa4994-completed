@@ -24,4 +24,8 @@ const shipmentSchema = new Schema(
 // Listing and filtering performance can be further optimized.
 shipmentSchema.index({ trackingNumber: 1 });
 
+// Listing: equality on status, then the list's stable order (_id = insertion order).
+// The unfiltered list walks the built-in _id index.
+shipmentSchema.index({ status: 1, _id: 1 });
+
 module.exports = mongoose.model('Shipment', shipmentSchema);

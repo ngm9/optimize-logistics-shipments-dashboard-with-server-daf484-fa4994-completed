@@ -1,44 +1,51 @@
+const Shipment = require('../models/Shipment');
 const shipmentService = require('../services/shipmentService');
 
-// Controller for listing shipments.
-// Currently delegates to a service that loads all shipments into memory
-// and performs basic transformations before returning them.
-// This approach does not scale well as data volume grows.
+const STATUSES = Shipment.schema.path('status').enumValues;
+const DEFAULT_LIMIT = 25;
+const MAX_LIMIT = 100;
+
+function badRequest(message) {
+  const err = new Error(message);
+  err.status = 400;
+  return err;
+}
+
+function positiveInt(value, name, fallback, max) {
+  if (value === undefined) return fallback;
+  if (typeof value !== 'string' || !/^[1-9]\d{0,8}$/.test(value) || (max && Number(value) > max)) {
+    throw badRequest(`${name} must be a whole number of at least 1${max ? ` and at most ${max}` : ''}`);
+  }
+  return Number(value);
+}
+
+function parseListQuery({ status, page, limit }) {
+  if (status !== undefined && status !== '' && !STATUSES.includes(status)) {
+    throw badRequest(`status must be one of: ${STATUSES.join(', ')}`);
+  }
+  return {
+    status: status || undefined,
+    page: positiveInt(page, 'page', 1),
+    limit: positiveInt(limit, 'limit', DEFAULT_LIMIT, MAX_LIMIT)
+  };
+}
 
 async function listShipments(req, res, next) {
   try {
-    const { status, page, limit } = req.query;
+    const query = parseListQuery(req.query);
+    const { items, total, timings } = await shipmentService.fetchShipmentsPage(query);
 
-    // Query parameters are accepted but not yet used for efficient
-    // server-side pagination or filtering. The current behavior
-    // always returns the full shipments list.
+    const start = process.hrtime.bigint();
+    const body = JSON.stringify({ total, page: query.page, limit: query.limit, items });
+    const serializeMs = Number(process.hrtime.bigint() - start) / 1e6;
 
-    const shipments = await shipmentService.fetchAllShipments();
-
-    // Basic in-memory filtering based on status, if provided.
-    let filtered = shipments;
-    if (status) {
-      filtered = shipments.filter((s) => s.status === status);
-    }
-
-    // Basic in-memory pagination (for demonstration only);
-    // this is inefficient on large collections and should be
-    // replaced with a more scalable approach.
-    let pageNumber = parseInt(page, 10) || 1;
-    let pageSize = parseInt(limit, 10) || filtered.length;
-    if (pageNumber < 1) pageNumber = 1;
-    if (pageSize < 1) pageSize = filtered.length;
-
-    const start = (pageNumber - 1) * pageSize;
-    const end = start + pageSize;
-    const pageItems = filtered.slice(start, end);
-
-    res.json({
-      total: filtered.length,
-      page: pageNumber,
-      limit: pageSize,
-      items: pageItems
-    });
+    const parts = { db_find: timings.findMs, db_count: timings.countMs, serialize: serializeMs };
+    res.set('Server-Timing', Object.entries(parts).map(([k, ms]) => `${k};dur=${ms.toFixed(1)}`).join(', '));
+    console.log(
+      `shipments.list status=${query.status || 'all'} page=${query.page} limit=${query.limit} rows=${items.length} ` +
+        Object.entries(parts).map(([k, ms]) => `${k}=${ms.toFixed(1)}ms`).join(' ')
+    );
+    res.type('json').send(body);
   } catch (err) {
     next(err);
   }
